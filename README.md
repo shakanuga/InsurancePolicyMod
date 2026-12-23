@@ -21,6 +21,9 @@ before the achievement was requested. Changes in `0.3.1-fix1`:
 The two changed `pd3lib` files live in `shared/pd3lib-overrides` and are copied over the
 pinned submodule by `deploy.ps1` and `release.ps1`.
 
+The fix was written by Claude (Anthropic's AI assistant) and successfully tested in-game by
+[shakanuga](https://github.com/shakanuga).
+
 ## Requirements
 
 - PAYDAY 3.
