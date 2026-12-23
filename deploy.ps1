@@ -34,6 +34,11 @@ foreach ($Sub in @('core', 'game')) {
     }
 }
 
+# Fork fixes on top of the pinned pd3lib submodule (see README).
+foreach ($Sub in @('core', 'game')) {
+    Copy-Item -Force -ErrorAction Stop -Path "$PSScriptRoot\shared\pd3lib-overrides\$Sub\*.lua" -Destination "$LibDir\$Sub"
+}
+
 Copy-Item -Force "$PSScriptRoot\mod.txt" "$ModDir\mod.txt"
 
 Write-Host "deployed: InsurancePolicyMod (vendored pd3lib) -> $ModDir"

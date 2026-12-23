@@ -5,6 +5,22 @@ Hard+ — impossible solo). Watches for the solo version of the condition (escap
 actively holding a human shield, Very Hard+) and completes the achievement through the
 game's own APIs.
 
+## About this fork
+
+Fork of [met94/InsurancePolicyMod](https://github.com/met94/InsurancePolicyMod) that fixes a
+crash (`EXCEPTION_ACCESS_VIOLATION` in `UE4SS!luaL_traceback`) in 0.3.1 while escaping, right
+before the achievement was requested. Changes in `0.3.1-fix1`:
+
+- Delayed callbacks use `ExecuteInGameThreadWithDelay` instead of `ExecuteWithDelay`, whose
+  async thread shares the mod's Lua state with the game thread without locking.
+- Challenge records are unwrapped once instead of being probed for missing members; every
+  miss raised an error with a full traceback inside UE4SS.
+- The achievement key is looked up at heist start. The challenge map scans before and after
+  the unlock are gone.
+
+The two changed `pd3lib` files live in `shared/pd3lib-overrides` and are copied over the
+pinned submodule by `deploy.ps1` and `release.ps1`.
+
 ## Requirements
 
 - PAYDAY 3.
@@ -14,7 +30,8 @@ game's own APIs.
 
 ## Install (players)
 
-1. Download `InsurancePolicyMod-<version>.zip` (ModWorkshop).
+1. Download `InsurancePolicyMod-<version>.zip` from this fork's
+   [releases](https://github.com/shakanuga/InsurancePolicyMod/releases).
 2. Open the zip.
 3. Drag the `InsurancePolicyMod` folder into:
 

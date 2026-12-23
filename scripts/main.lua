@@ -37,7 +37,6 @@ local SHIELD_STATE_NAMES = {
 local State = {
     latched = false,
     attempted = false,
-    unlocked = false,
     unlockedVia = nil,
     unlocking = false,
 }
@@ -88,31 +87,18 @@ local function ScanMapStatus(Map, Label)
     return Found
 end
 
-local function IsAlreadyUnlocked()
-    local ChallengeManager = pd3.challenge.Manager()
-    if ChallengeManager ~= nil then
-        local Found = ScanMapStatus(pd3.challenge.Achievements(ChallengeManager), "AchievementMap")
-            or ScanMapStatus(pd3.challenge.AllChallenges(ChallengeManager), "ChallengeMap")
-        if Found ~= nil then return true, Found end
-    end
-    return false, "not in challenge maps"
-end
-
+-- The key is looked up at heist start (see Activate), so that the escape itself
+-- needs no challenge map scan. Without a cached key the lookup runs last.
 local function UnlockCandidates()
     local Candidates = {}
-    local Key = PendingTargetKey or FindTargetKey()
-    PendingTargetKey = Key
-    if Key ~= nil then Candidates[#Candidates + 1] = Key end
+    if PendingTargetKey ~= nil then Candidates[1] = PendingTargetKey end
     Candidates[#Candidates + 1] = TARGET_ACH_CODE
     Candidates[#Candidates + 1] = TARGET_CHALLENGE_NAME
+    if PendingTargetKey == nil then Candidates[#Candidates + 1] = FindTargetKey end
     return Candidates
 end
 
 local function Unlock(Reason)
-    if State.unlocked then
-        Debug("unlock skipped (already unlocked this session via %s)", tostring(State.unlockedVia))
-        return
-    end
     if State.unlocking then
         Debug("unlock skipped (attempt already in progress)")
         return
@@ -128,24 +114,11 @@ local function Unlock(Reason)
 
     State.attempted = true
 
-    local Was, Detail = IsAlreadyUnlocked()
-    Debug("unlock precheck: alreadyUnlocked=%s (%s) reason=%s achMgr=%s",
-        tostring(Was), tostring(Detail), Reason, tostring(AchName))
-    if Was then
-        State.unlocked = true
-        State.unlockedVia = "already"
-        State.unlocking = false
-        return
-    end
-
+    Debug("unlock: reason=%s achMgr=%s", Reason, tostring(AchName))
     pd3.log.Info("*** InsurancePolicy: attempting unlock (%s) ***", tostring(Reason))
 
     local function Postcheck()
         pd3.timers.After(2500, function()
-            local After, AfterDetail = IsAlreadyUnlocked()
-            State.unlocked = After and true or false
-            Debug("unlock postcheck: unlocked=%s (%s) attempted=%s",
-                tostring(After), tostring(AfterDetail), tostring(State.unlockedVia))
             pd3.log.Info("*** InsurancePolicy: unlock requested via %s - verify in game/Steam (local map status can lag) ***",
                 tostring(State.unlockedVia))
             State.unlocking = false
@@ -160,6 +133,7 @@ local function Unlock(Reason)
         local function Step()
             Attempt = Attempt + 1
             local Candidate = Candidates[Attempt]
+            if type(Candidate) == "function" then Candidate = Candidate() end
             if Candidate == nil then OnDone(false); return end
             local Name, Index = pd3.safe.ToFName(Candidate)
             Debug("lever A.%d calling CompleteAchievement(text=%s fnameIdx=%s)", Attempt, tostring(Candidate), tostring(Index))
@@ -361,7 +335,9 @@ local function Activate(HeistRef)
     RegisterConditionHooks()
     Poll()
     PollHandle = pd3.timers.Every(1000, Poll)
-    LogTargetStatus("heist-enter")
+    if PendingTargetKey == nil then PendingTargetKey = FindTargetKey() end
+    pd3.log.Info("ready: achievement key %s", PendingTargetKey ~= nil and "cached" or "not found yet")
+    if Config.Debug then LogTargetStatus("heist-enter") end
 end
 
 local function Deactivate(HeistRef, Reason)
@@ -371,7 +347,7 @@ local function Deactivate(HeistRef, Reason)
     end
     UnregisterConditionHooks()
     Debug("*** InsurancePolicy: disarmed (heist=%s reason=%s) ***", tostring(HeistRef), tostring(Reason))
-    if State.attempted then
+    if Config.Debug and State.attempted then
         pd3.timers.After(3000, function() LogTargetStatus("heist-exit") end)
     end
 end

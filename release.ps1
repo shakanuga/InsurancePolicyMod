@@ -47,6 +47,12 @@ foreach ($Dir in @('core', 'game')) {
     Copy-Item -Recurse -Force -LiteralPath (Join-Path $Pd3Lib $Dir) -Destination (Join-Path $Stage 'scripts\pd3lib')
 }
 
+# Fork fixes on top of the pinned pd3lib submodule (see README).
+$Overrides = Join-Path $Root 'shared\pd3lib-overrides'
+foreach ($Dir in @('core', 'game')) {
+    Copy-Item -Force -Path (Join-Path $Overrides "$Dir\*.lua") -Destination (Join-Path $Stage "scripts\pd3lib\$Dir")
+}
+
 # Empty marker: UE4SS loads mods with enabled.txt without a mods.txt entry.
 New-Item -ItemType File -Force -Path (Join-Path $Stage 'enabled.txt') | Out-Null
 
